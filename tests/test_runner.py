@@ -58,6 +58,35 @@ class RunnerTest(unittest.TestCase):
             runner.gallery_dl.main = real
         runner.cancel()  # no job running: must be a no-op
 
+    def test_write_cookies_roundtrip(self):
+        import tempfile
+        from gallery_dl import util
+        path = os.path.join(tempfile.mkdtemp(), "c.txt")
+        n = runner.write_cookies("sessionid=abc%3A123; ds_user_id=42; csrftoken=x=y; junk", path)
+        self.assertEqual(n, 3)
+        with open(path) as f:
+            got = {c.name: c for c in util.cookiestxt_load(f)}
+        self.assertEqual(got["sessionid"].value, "abc%3A123")
+        self.assertEqual(got["csrftoken"].value, "x=y")
+        self.assertEqual(got["ds_user_id"].domain, ".instagram.com")
+        self.assertTrue(got["sessionid"].secure)
+
+    def test_instagram_defaults_carousel_filename(self):
+        import datetime
+        import tempfile
+        from gallery_dl import config, formatter
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, "defaults.json")
+        runner.write_defaults(path, os.path.join(d, "ig.txt"))
+        config.clear()
+        config.load([path])
+        self.assertEqual(config.get(("extractor", "instagram"), "videos"), "merged")
+        self.assertTrue(config.get(("extractor", "instagram"), "cookies").endswith("ig.txt"))
+        fmt = formatter.parse(config.get(("extractor", "instagram"), "filename"))
+        kw = {"date": datetime.datetime(2024, 5, 1), "post_shortcode": "C7xYz", "num": 2, "extension": "mp4"}
+        self.assertEqual(fmt.format_map(kw), "2024-05-01_C7xYz_02.mp4")
+        config.clear()
+
 
 if __name__ == "__main__":
     unittest.main()

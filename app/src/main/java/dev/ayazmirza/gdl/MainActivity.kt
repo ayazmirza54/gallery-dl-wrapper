@@ -34,6 +34,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        Downloader.init(this)
+        Instagram.init(this)
         if (savedInstanceState == null) handle(intent)
         setContent { AppTheme { App(sharedUrl) } }
     }
@@ -54,9 +56,10 @@ fun App(sharedUrl: MutableState<String?>) {
         ImageLoader.Builder(ctx).components { add(VideoFrameDecoder.Factory()) }.crossfade(true).build()
     }
     var screen by rememberSaveable { mutableStateOf("home") }
+    var loginReturn by rememberSaveable { mutableStateOf("home") }
     // lives here, not in HomeScreen, so the typed link survives a trip to Settings/Downloads
     val url = rememberSaveable { mutableStateOf("") }
-    BackHandler(screen != "home") { screen = "home" }
+    BackHandler(screen != "home") { screen = if (screen == "login") loginReturn else "home" }
 
     val view = LocalView.current
     DisposableEffect(Downloader.running) {
@@ -67,8 +70,9 @@ fun App(sharedUrl: MutableState<String?>) {
     AnimatedContent(screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { s ->
         when (s) {
             "downloads" -> DownloadsScreen(onBack = { screen = "home" })
-            "settings" -> SettingsScreen(onBack = { screen = "home" })
-            else -> HomeScreen(url, sharedUrl, onOpen = { screen = it })
+            "settings" -> SettingsScreen(onBack = { screen = "home" }, onLogin = { loginReturn = "settings"; screen = "login" })
+            "login" -> InstagramLoginScreen(onDone = { screen = loginReturn })
+            else -> HomeScreen(url, sharedUrl, onOpen = { if (it == "login") loginReturn = "home"; screen = it })
         }
     }
 }

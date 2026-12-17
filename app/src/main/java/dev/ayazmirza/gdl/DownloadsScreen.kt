@@ -55,8 +55,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private val IMAGES = setOf("jpg", "jpeg", "png", "gif", "webp", "avif", "heic", "bmp")
-private val VIDEOS = setOf("mp4", "webm", "mkv", "mov", "m4v")
+val IMAGES = setOf("jpg", "jpeg", "png", "gif", "webp", "avif", "heic", "bmp")
+val VIDEOS = setOf("mp4", "webm", "mkv", "mov", "m4v")
 
 @Composable
 fun DownloadsScreen(onBack: () -> Unit) {
@@ -108,7 +108,7 @@ fun DownloadsScreen(onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    items(shown, key = { it.path }) { f -> Thumb(f) { open(context, f) } }
+                    items(shown, key = { it.path }) { f -> Thumb(f) { openFile(context, f) } }
                 }
             }
         }
@@ -152,7 +152,7 @@ private fun EmptyState() {
     }
 }
 
-private fun open(context: Context, f: File) {
+fun openFile(context: Context, f: File) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", f)
     val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
     try {

@@ -13,12 +13,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -32,9 +34,13 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,12 +56,13 @@ import kotlinx.coroutines.withContext
 private const val REPO = "https://github.com/ayazmirza54/gallery-dl-wrapper"
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onLogin: () -> Unit) {
     val context = LocalContext.current
     val version by produceState("…") {
         value = withContext(Dispatchers.IO) { Python.getInstance().getModule("runner").callAttr("version").toString() }
     }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var confirmLogout by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -87,6 +94,13 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Switch(checked = Prefs.configureFirst.value, onCheckedChange = null)
                 }
             }
+
+            Header("Accounts")
+            SettingRow(
+                Icons.Outlined.AccountCircle, "Instagram",
+                if (Instagram.loggedIn) "Logged in. Tap to log out." else "Not logged in. Needed for most posts, carousels, reels and stories.",
+                onClick = { if (Instagram.loggedIn) confirmLogout = true else onLogin() },
+            )
 
             Header("Display")
             if (Build.VERSION.SDK_INT >= 31) {
@@ -122,7 +136,17 @@ fun SettingsScreen(onBack: () -> Unit) {
             })
         }
     }
+    if (confirmLogout) LogoutDialog(onDismiss = { confirmLogout = false })
 }
+
+@Composable
+private fun LogoutDialog(onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Log out of Instagram?") },
+    text = { Text("The saved session is deleted from this phone. You can log in again any time.") },
+    confirmButton = { TextButton(onClick = { Instagram.logout(); onDismiss() }) { Text("Log out") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+)
 
 @Composable
 private fun Header(text: String) = Text(

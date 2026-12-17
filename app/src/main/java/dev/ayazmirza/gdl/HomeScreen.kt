@@ -17,12 +17,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Clear
@@ -40,6 +45,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,6 +55,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -61,6 +68,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -138,18 +146,23 @@ fun HomeScreen(urlState: MutableState<String>, sharedUrl: MutableState<String?>,
                 }
             }
             val failed = Downloader.lastExit.let { it != null && it != 0 } && !Downloader.cancelled
+            val needsLogin = failed && Instagram.matches(Downloader.url) && !Instagram.loggedIn
             Text(
-                statusText(),
+                if (needsLogin) "Instagram needs you to log in for this. Tap to log in." else statusText(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .padding(top = 8.dp)
                     .clickable(enabled = Downloader.running || failed) {
-                        if (Downloader.running) Downloader.cancel() else showLog = true
+                        when {
+                            Downloader.running -> Downloader.cancel()
+                            needsLogin -> onOpen("login")
+                            else -> showLog = true
+                        }
                     },
             )
             Spacer(Modifier.height(24.dp))
-            AnimatedVisibility(Downloader.running || Downloader.lastFile != null) {
+            AnimatedVisibility(Downloader.running || Downloader.items.isNotEmpty()) {
                 Column {
                     PreviewCard()
                     Spacer(Modifier.height(24.dp))
@@ -176,6 +189,10 @@ fun HomeScreen(urlState: MutableState<String>, sharedUrl: MutableState<String?>,
         ConfigureSheet(
             url = url,
             onDismiss = { showConfig = false },
+            onLogin = {
+                showConfig = false
+                onOpen("login")
+            },
             onDownload = { range ->
                 showConfig = false
                 Downloader.start(context, url, range)
@@ -203,7 +220,14 @@ private fun statusText(): String {
 
 @Composable
 private fun PreviewCard() {
-    val f = Downloader.lastFile
+    val context = LocalContext.current
+    val items = Downloader.items
+    val pager = rememberPagerState { items.size.coerceAtLeast(1) }
+    // follow new files while downloading; afterwards the user swipes freely
+    LaunchedEffect(items.size) {
+        if (Downloader.running && items.isNotEmpty()) pager.animateScrollToPage(items.size - 1)
+    }
+    val current = items.getOrNull(pager.currentPage)
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -211,28 +235,69 @@ private fun PreviewCard() {
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 9f)
+                .aspectRatio(1f)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
-            if (f != null) {
-                AsyncImage(model = f, contentDescription = f.name, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-            } else {
-                Icon(
-                    Icons.Outlined.Image, null,
-                    Modifier.align(Alignment.Center).size(48.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            HorizontalPager(pager, Modifier.matchParentSize()) { i ->
+                val f = items.getOrNull(i)
+                if (f == null) {
+                    Box(Modifier.fillMaxSize()) {
+                        Icon(
+                            Icons.Outlined.Image, null,
+                            Modifier.align(Alignment.Center).size(48.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    Box(Modifier.fillMaxSize().clickable { openFile(context, f) }) {
+                        AsyncImage(model = f, contentDescription = f.name, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+                        if (f.extension.lowercase() in VIDEOS) {
+                            Icon(Icons.Filled.PlayCircle, "Video", Modifier.align(Alignment.Center).size(56.dp), tint = Color.White)
+                        }
+                    }
+                }
+            }
+            if (items.size > 1) {
+                // Instagram-style "2/7" badge and page dots
+                Text(
+                    "${pager.currentPage + 1}/${items.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                        .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
+                Row(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val dots = items.size.coerceAtMost(12) // keep long galleries from overflowing
+                    val active = pager.currentPage * dots / items.size
+                    repeat(dots) { i ->
+                        Box(
+                            Modifier
+                                .size(if (i == active) 8.dp else 6.dp)
+                                .background(Color.White.copy(alpha = if (i == active) 1f else 0.5f), CircleShape),
+                        )
+                    }
+                }
             }
         }
         Column(Modifier.padding(16.dp)) {
             Text(
-                f?.name ?: "Looking for files…",
+                current?.name ?: "Looking for files…",
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOfNotNull(f?.let { Downloader.siteOf(it) }, "${Downloader.files.size} downloaded").joinToString(" · "),
+                // e.g. "instagram · natgeo" (gallery-dl's folders) and how much of the job finished
+                listOfNotNull(
+                    current?.parentFile?.relativeTo(Downloader.outDir)?.path?.replace("/", " · ")?.ifEmpty { null },
+                    "${Downloader.files.size} new" + if (Downloader.skipped > 0) ", ${Downloader.skipped} already saved" else "",
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -242,7 +307,7 @@ private fun PreviewCard() {
 }
 
 @Composable
-private fun ConfigureSheet(url: String, onDismiss: () -> Unit, onDownload: (range: String) -> Unit) {
+private fun ConfigureSheet(url: String, onDismiss: () -> Unit, onLogin: () -> Unit, onDownload: (range: String) -> Unit) {
     var range by rememberSaveable { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
@@ -267,6 +332,27 @@ private fun ConfigureSheet(url: String, onDismiss: () -> Unit, onDownload: (rang
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
+
+            if (Instagram.matches(url) && !Instagram.loggedIn) {
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Log in to Instagram", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Instagram blocks most posts, carousels, reels and all stories unless you're logged in. " +
+                                "Your session stays on this phone.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        FilledTonalButton(onClick = onLogin, modifier = Modifier.align(Alignment.End).padding(top = 8.dp)) {
+                            Text("Log in")
+                        }
+                    }
+                }
+            }
 
             SectionLabel("General")
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

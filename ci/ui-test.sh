@@ -33,6 +33,16 @@ shot 7-settings-dark 4
 adb shell input keyevent BACK
 shot 8-home-dark 3
 
+# Instagram: share a post link while logged out -> login prompt in the sheet, then the login page
+adb shell cmd uimode night no
+adb shell am start -n $PKG/.MainActivity -a android.intent.action.SEND -t text/plain \
+  --es android.intent.extra.TEXT "https://www.instagram.com/p/C0nLx1yRk2T/?igsh=MTIzNDU2"
+shot 9-instagram-configure 5
+tap "Log in"
+shot 10-instagram-login 15
+adb shell input keyevent BACK
+shot 11-back-home 3
+
 adb logcat -d > shots/logcat.txt
 adb logcat -d -b crash > shots/crash.txt
 exit 0

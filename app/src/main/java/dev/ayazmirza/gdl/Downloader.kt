@@ -28,19 +28,26 @@ object Downloader {
         private set
     var lastError by mutableStateOf<String?>(null)
         private set
-    var lastFile by mutableStateOf<File?>(null)
+    var url by mutableStateOf("")
         private set
     var skipped by mutableIntStateOf(0)
         private set
     var log by mutableStateOf("")
         private set
-    val files = mutableStateListOf<File>()
+    val files = mutableStateListOf<File>() // newly downloaded
+    val items = mutableStateListOf<File>() // every file of the job, incl. already-downloaded ones, in order
+    private lateinit var defaultsFile: File
 
     private val main = Handler(Looper.getMainLooper())
     private val pending = StringBuilder() // only touched on the download thread
 
+    fun init(context: Context) {
+        defaultsFile = File(context.applicationContext.filesDir, "defaults.json")
+    }
+
     private fun args(url: String, range: String): List<String> {
-        val a = mutableListOf("-d", outDir.path)
+        // app defaults first, the user's config.json second so it can override them
+        val a = mutableListOf("-d", outDir.path, "-c", defaultsFile.path)
         if (configFile.isFile) a += listOf("-c", configFile.path)
         if (Prefs.writeMetadata.value) a += "--write-metadata"
         if (Prefs.writeInfoJson.value) a += "--write-info-json"
@@ -61,16 +68,19 @@ object Downloader {
         cancelled = false
         lastExit = null
         lastError = null
-        lastFile = null
+        this.url = url.trim()
         skipped = 0
         files.clear()
+        items.clear()
         log = "$ gallery-dl ${args.joinToString(" ")}\n"
         outDir.mkdirs()
 
         // shortcut: plain thread, so Android may kill a long job once the app is in the background; move to a foreground service if that bites
         thread(name = "gallery-dl") {
             val code = try {
-                Python.getInstance().getModule("runner").callAttr("run", args.toTypedArray(), this).toInt()
+                val runner = Python.getInstance().getModule("runner")
+                runner.callAttr("write_defaults", defaultsFile.path, Instagram.cookiesFile.path.takeIf { Instagram.loggedIn })
+                runner.callAttr("run", args.toTypedArray(), this).toInt()
             } catch (e: Throwable) {
                 write("$e\n")
                 -1
@@ -109,8 +119,8 @@ object Downloader {
         main.post {
             log = (log + line + "\n").takeLast(200_000)
             when {
-                isFile && skip -> { skipped++; lastFile = f }
-                isFile -> { files += f; lastFile = f }
+                isFile && skip -> { skipped++; items += f }
+                isFile -> { files += f; items += f }
                 "][error]" in line -> lastError = line.substringAfter("][error] ")
             }
         }

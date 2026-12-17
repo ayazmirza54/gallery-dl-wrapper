@@ -14,6 +14,15 @@ A Material 3 (Seal-inspired) Android app around [gallery-dl](https://github.com/
 { "extractor": { "instagram": { "cookies": "/storage/emulated/0/Download/gallery-dl/cookies.txt" } } }
 ```
 
+## Instagram
+
+- **Log in once:** Settings → Accounts → Instagram (or the prompt you get when sharing an Instagram link). Your session cookies are saved in the app's private storage, never in the Download folder, and are only sent to instagram.com.
+- **Posts, carousels, reels, stories, highlights and profiles** all work by sharing the link from the Instagram app.
+- **Carousels** keep their order: `instagram/<user>/2024-05-01_<shortcode>_01.jpg`, `_02.mp4`, … The home card shows them as a swipeable carousel.
+- **Videos** come as the single-file MP4 (`videos: merged`), so no yt-dlp/ffmpeg is needed.
+- Your own `config.json` overrides any of these defaults.
+- Instagram rate-limits hard: gallery-dl waits 6–12 s between requests, so big profiles take a while. If downloads start failing with login or 429 errors, log out and back in.
+
 ## Build (no PC needed)
 
 1. Push this folder to a GitHub repo. The `build-apk` workflow runs on every push.

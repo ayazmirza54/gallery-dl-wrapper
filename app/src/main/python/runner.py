@@ -1,11 +1,14 @@
 """Runs gallery-dl in-process and streams its console output to a Java object."""
 import ctypes
+import json
 import logging
 import sys
 import threading
+import time
+from http.cookiejar import Cookie
 
 import gallery_dl
-from gallery_dl import config
+from gallery_dl import config, util
 
 _run_thread = None
 
@@ -26,6 +29,37 @@ class _Sink:
 
     def isatty(self):
         return False
+
+
+# App defaults, loaded before the user's config.json so anything there overrides them.
+INSTAGRAM = {
+    # "merged" = the single-file MP4; the default DASH streams need yt-dlp + ffmpeg, which aren't bundled
+    "videos": "merged",
+    # carousel items stay in order: 2024-05-01_C7xYz_01.jpg, _02.mp4, ...
+    "filename": "{date:%Y-%m-%d}_{post_shortcode}_{num:>02}.{extension}",
+}
+
+
+def write_defaults(path, instagram_cookies=None):
+    ig = dict(INSTAGRAM)
+    if instagram_cookies:
+        ig["cookies"] = instagram_cookies
+    with open(path, "w") as f:
+        json.dump({"extractor": {"instagram": ig}}, f)
+
+
+def write_cookies(header, path, domain=".instagram.com"):
+    """Save a WebView cookie header ("a=1; b=2") as a Netscape cookies.txt gallery-dl can load. Returns the count."""
+    expires = int(time.time()) + 365 * 86400
+    cookies = []
+    for part in header.split(";"):
+        name, sep, value = part.strip().partition("=")
+        if sep and name:
+            cookies.append(Cookie(0, name, value, None, False, domain, True, True, "/", True,
+                                  True, expires, False, None, None, {}))
+    with open(path, "w") as f:
+        util.cookiestxt_store(f, cookies)
+    return len(cookies)
 
 
 def version():
