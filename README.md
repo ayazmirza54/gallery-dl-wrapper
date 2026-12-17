@@ -14,7 +14,7 @@ A small Android wrapper around [gallery-dl](https://github.com/mikf/gallery-dl).
 ## Build (no PC needed)
 
 1. Push this folder to a GitHub repo. The `build-apk` workflow runs on every push.
-2. Open **Actions → latest run → Artifacts → gallery-dl-apk** and download the zip, which contains the APK.
+2. Download `gallery-dl.apk` from the **Latest build** release (no login needed), or from Actions → Artifacts.
 3. Install it on the phone, allowing "install unknown apps" when asked.
 
 To update gallery-dl, run the workflow again with **Run workflow**. The build always pulls the newest gallery-dl.

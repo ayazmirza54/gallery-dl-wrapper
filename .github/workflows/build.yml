@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:      # "Run workflow" button: rebuild to pick up a newer gallery-dl
 
+permissions:
+  contents: write         # lets the job publish the "latest" release
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,3 +29,13 @@ jobs:
         with:
           name: gallery-dl-apk
           path: app/build/outputs/apk/debug/*.apk
+      # release assets download without a GitHub login, unlike artifacts
+      - name: Publish rolling "latest" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk gallery-dl.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest gallery-dl.apk --title "Latest build" \
+            --notes "Debug APK built from ${GITHUB_SHA::7} with the newest gallery-dl."
