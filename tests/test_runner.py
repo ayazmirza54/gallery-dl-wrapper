@@ -87,6 +87,21 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(fmt.format_map(kw), "2024-05-01_C7xYz_02.mp4")
         config.clear()
 
+    def test_write_session_accepts_bare_value_and_full_string(self):
+        import tempfile
+        from gallery_dl import util
+        d = tempfile.mkdtemp()
+        for text in ['  "5512345678%3AAbCdEfGhIj%3A12"  ', "sessionid=5512345678%3AAbCdEfGhIj%3A12",
+                     "csrftoken=t; sessionid=5512345678%3AAbCdEfGhIj%3A12; mid=m"]:
+            path = os.path.join(d, "s.txt")
+            runner.write_session(text, path)
+            with open(path) as f:
+                got = {c.name: c.value for c in util.cookiestxt_load(f)}
+            self.assertEqual(got["sessionid"], "5512345678%3AAbCdEfGhIj%3A12")
+            self.assertEqual(got["ds_user_id"], "5512345678")
+        with self.assertRaises(ValueError):
+            runner.write_session("hello", os.path.join(d, "x.txt"))
+
 
 if __name__ == "__main__":
     unittest.main()

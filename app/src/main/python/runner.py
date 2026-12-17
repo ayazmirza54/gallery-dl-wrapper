@@ -62,6 +62,22 @@ def write_cookies(header, path, domain=".instagram.com"):
     return len(cookies)
 
 
+def write_session(text, path):
+    """Save a pasted Instagram session: a bare sessionid value, "sessionid=...", or a whole cookie string."""
+    from urllib.parse import unquote
+    text = text.strip().strip('"').strip()
+    header = text if "=" in text else "sessionid=" + text
+    cookies = dict(p.strip().partition("=")[::2] for p in header.split(";") if "=" in p)
+    session = cookies.get("sessionid", "")
+    if len(session) < 10:
+        raise ValueError("That doesn't look like an Instagram sessionid")
+    # sessionid starts with the numeric user id ("1234%3Aabc..."); Instagram also expects it as ds_user_id
+    uid = unquote(session).split(":")[0]
+    if "ds_user_id" not in cookies and uid.isdigit():
+        header += "; ds_user_id=" + uid
+    return write_cookies(header, path)
+
+
 def version():
     return gallery_dl.version.__version__
 

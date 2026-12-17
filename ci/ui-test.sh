@@ -40,6 +40,10 @@ adb shell am start -n $PKG/.MainActivity -a android.intent.action.SEND -t text/p
 shot 9-instagram-configure 5
 tap "Log in"
 shot 10-instagram-login 15
+tap "Paste session"
+shot 10b-paste-session 3
+adb shell input keyevent BACK
+sleep 1
 adb shell input keyevent BACK
 shot 11-back-home 3
 

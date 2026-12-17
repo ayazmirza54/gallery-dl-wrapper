@@ -17,6 +17,7 @@ A Material 3 (Seal-inspired) Android app around [gallery-dl](https://github.com/
 ## Instagram
 
 - **Log in once:** Settings → Accounts → Instagram (or the prompt you get when sharing an Instagram link). Your session cookies are saved in the app's private storage, never in the Download folder, and are only sent to instagram.com.
+- **If the in-app login won't load** (Instagram sometimes blocks embedded browsers), tap **Paste session** on the login screen. On a computer, open instagram.com logged in, press F12, then Application → Cookies → www.instagram.com, and copy the `sessionid` value. That one cookie is all gallery-dl needs.
 - **Posts, carousels, reels, stories, highlights and profiles** all work by sharing the link from the Instagram app.
 - **Carousels** keep their order: `instagram/<user>/2024-05-01_<shortcode>_01.jpg`, `_02.mp4`, … The home card shows them as a swipeable carousel.
 - **Videos** come as the single-file MP4 (`videos: merged`), so no yt-dlp/ffmpeg is needed.

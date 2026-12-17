@@ -19,8 +19,8 @@ android {
         // shortcut: API 30+ so writing to Download/ needs no storage permission; lower it only with legacy storage handling
         minSdk = 30
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
         // x86_64 is only there so CI can run the app in an emulator
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
@@ -75,4 +75,5 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("io.coil-kt.coil3:coil-compose:3.1.0")
     implementation("io.coil-kt.coil3:coil-video:3.1.0")
+    implementation("androidx.webkit:webkit:1.12.1")
 }
