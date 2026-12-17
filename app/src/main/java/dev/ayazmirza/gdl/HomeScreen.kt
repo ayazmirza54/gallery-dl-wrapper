@@ -146,9 +146,15 @@ fun HomeScreen(urlState: MutableState<String>, sharedUrl: MutableState<String?>,
                 }
             }
             val failed = Downloader.lastExit.let { it != null && it != 0 } && !Downloader.cancelled
-            val needsLogin = failed && Instagram.matches(Downloader.url) && !Instagram.loggedIn
+            // gallery-dl reports a missing/expired Instagram session as a redirect to the login or home page
+            val sessionRejected = Downloader.lastError.orEmpty().let { "redirect to login page" in it || "redirect to home page" in it }
+            val needsLogin = failed && Instagram.matches(Downloader.url) && (!Instagram.loggedIn || sessionRejected)
             Text(
-                if (needsLogin) "Instagram needs you to log in for this. Tap to log in." else statusText(),
+                when {
+                    needsLogin && Instagram.loggedIn -> "Instagram rejected your saved login (expired or logged out). Tap to log in again."
+                    needsLogin -> "Instagram needs you to log in for this. Tap to log in."
+                    else -> statusText()
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier

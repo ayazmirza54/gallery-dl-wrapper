@@ -73,6 +73,10 @@ object Downloader {
         files.clear()
         items.clear()
         log = "$ gallery-dl ${args.joinToString(" ")}\n"
+        if (Instagram.matches(url)) {
+            log += if (Instagram.loggedIn) "[app] Instagram: using your saved login\n"
+            else "[app] Instagram: not logged in (Settings > Accounts > Instagram)\n"
+        }
         outDir.mkdirs()
 
         // shortcut: plain thread, so Android may kill a long job once the app is in the background; move to a foreground service if that bites

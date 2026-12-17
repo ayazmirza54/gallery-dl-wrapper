@@ -5,7 +5,11 @@ import logging
 import sys
 import threading
 import time
+import warnings
 from http.cookiejar import Cookie
+
+# urllib3's ssl DeprecationWarning is noise in the app's output panel
+warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 import gallery_dl
 from gallery_dl import config, util
