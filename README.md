@@ -1,10 +1,13 @@
 # gallery-dl for Android
 
-A small Android wrapper around [gallery-dl](https://github.com/mikf/gallery-dl). Python runs on the phone through Chaquopy, so there's no Termux and no server involved.
+A Material 3 (Seal-inspired) Android app around [gallery-dl](https://github.com/mikf/gallery-dl). Python runs on the phone through Chaquopy, so there's no Termux and no server involved.
 
 - **Share a link** from Instagram, X, Reddit, Pixiv, a browser, etc. and pick *gallery-dl*. The download starts straight away.
 - **Or paste a URL** into the box. Extra options go after the URL, e.g. `https://… --range 1-10`.
 - Files go to `Download/gallery-dl/<site>/…`, and new ones are added to the Gallery.
+- **Configure before downloading** (toggle in Settings): metadata, info.json, re-download, download archive, range, extra options.
+- **Downloads** screen: thumbnail grid of everything in the folder, filterable by site. Tap a file to open it.
+- Dynamic color (Android 12+), light/dark/system theme, live gallery-dl output (terminal icon), tap the status line to cancel.
 - **Logins and cookies:** if `Download/gallery-dl/config.json` exists, it's passed with `-c`. See the [gallery-dl configuration docs](https://github.com/mikf/gallery-dl/blob/master/docs/configuration.rst). Example:
 
 ```json
@@ -21,6 +24,14 @@ To update gallery-dl, run the workflow again with **Run workflow**. The build al
 
 Locally: open the folder in Android Studio and run `./gradlew assembleDebug`. This needs Python 3.13 on your PATH.
 
+## Stable signing (optional)
+
+Without a key, each CI build is signed with a new throwaway key, so you must uninstall before installing a newer build. To keep updates installable, add two repo secrets (Settings → Secrets and variables → Actions): `KEYSTORE_B64` (base64 of a keystore with alias `gallery-dl`) and `KEYSTORE_PASSWORD`.
+
+## CI screenshots
+
+Every push runs the app in an emulator, downloads `ci/sample.jpg` through gallery-dl and publishes screenshots to the **CI screenshots** pre-release.
+
 ## Tests
 
 ```bash
@@ -31,4 +42,4 @@ pip install gallery-dl && python -m unittest discover -s tests -v
 
 - Downloads run one at a time on a background thread. A very long job may be killed if you leave the app for a while.
 - Videos that need ffmpeg or yt-dlp (for example some X/YouTube streams) aren't supported yet.
-- arm64 phones only, Android 11+.
+- Android 11+ (arm64; x86_64 is included for the CI emulator).

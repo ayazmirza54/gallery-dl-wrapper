@@ -1,9 +1,13 @@
 """Runs gallery-dl in-process and streams its console output to a Java object."""
+import ctypes
 import logging
 import sys
+import threading
 
 import gallery_dl
 from gallery_dl import config
+
+_run_thread = None
 
 
 class _Sink:
@@ -24,8 +28,13 @@ class _Sink:
         return False
 
 
+def version():
+    return gallery_dl.version.__version__
+
+
 def run(args, out):
     """Same as `gallery-dl <args>`; `out.write(str)` receives all output. Returns the exit code."""
+    global _run_thread
     sink = _Sink(out)
     saved = sys.argv, sys.stdout, sys.stderr
     sys.argv = ["gallery-dl", *[str(a) for a in args]]
@@ -35,13 +44,22 @@ def run(args, out):
     for h in root.handlers[:]:
         root.removeHandler(h)
     config.clear()
+    _run_thread = threading.get_ident()
     try:
         code = gallery_dl.main()
-    except SystemExit as e:
-        code = e.code
+    except (SystemExit, KeyboardInterrupt) as e:
+        code = getattr(e, "code", 130)
     finally:
+        _run_thread = None
         sys.argv, sys.stdout, sys.stderr = saved
     if isinstance(code, str):  # sys.exit("message")
-        out.write(code + "\n")
-        return 1
+        out.write(code.strip() + "\n")
+        return 130 if "KeyboardInterrupt" in code else 1
     return int(code or 0)
+
+
+def cancel():
+    """Interrupt the running download, as Ctrl+C would. Takes effect once a blocking network read returns."""
+    tid = _run_thread
+    if tid is not None:
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(tid), ctypes.py_object(KeyboardInterrupt))

@@ -5,11 +5,15 @@ on:
   workflow_dispatch:      # "Run workflow" button: rebuild to pick up a newer gallery-dl
 
 permissions:
-  contents: write         # lets the job publish the "latest" release
+  contents: write         # lets the job publish the "latest" and "ci-screenshots" releases
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -23,19 +27,54 @@ jobs:
         run: |
           pip install gallery-dl
           python -m unittest discover -s tests -v
+      - name: Signing key
+        if: env.KEYSTORE_B64 != ''
+        run: echo "$KEYSTORE_B64" | base64 -d > release.jks
       - name: Build APK
-        run: bash ./gradlew assembleDebug --no-daemon   # bash: web uploads drop gradlew's +x bit
+        shell: bash
+        run: |
+          set -o pipefail
+          bash ./gradlew assembleRelease --no-daemon 2>&1 | tee build.log   # bash: web uploads drop gradlew's +x bit
+      - name: Report build errors
+        if: failure()
+        shell: bash
+        run: |
+          # annotations are readable through the public API, raw logs are not
+          msg=$(grep -E "^e: |error:|What went wrong|^> " build.log | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Build failed::${msg:-see log}"
+      - run: cp app/build/outputs/apk/release/app-release.apk gallery-dl.apk
       - uses: actions/upload-artifact@v4
         with:
           name: gallery-dl-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: gallery-dl.apk
       # release assets download without a GitHub login, unlike artifacts
       - name: Publish rolling "latest" release
         if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk gallery-dl.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest gallery-dl.apk --title "Latest build" \
-            --notes "Debug APK built from ${GITHUB_SHA::7} with the newest gallery-dl."
+            --notes "Built from ${GITHUB_SHA::7} with the newest gallery-dl."
+
+      # UI smoke test: run the app in an emulator, drive it and keep screenshots
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator UI test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: false
+          script: bash ci/ui-test.sh gallery-dl.apk
+      - name: Publish screenshots
+        if: always() && github.ref == 'refs/heads/main'
+        run: |
+          gh release delete ci-screenshots --yes --cleanup-tag || true
+          gh release create ci-screenshots shots/* --prerelease --title "CI screenshots" \
+            --notes "Emulator screenshots from ${GITHUB_SHA::7}."
+      - name: Fail on crash
+        run: |
+          if [ -s shots/crash.txt ]; then echo "::error title=App crashed::$(head -c 3000 shots/crash.txt | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; fi
