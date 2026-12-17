@@ -72,8 +72,9 @@ jobs:
       - name: Publish screenshots
         if: always() && github.ref == 'refs/heads/main'
         run: |
+          ls -la shots
           gh release delete ci-screenshots --yes --cleanup-tag || true
-          gh release create ci-screenshots shots/* --prerelease --title "CI screenshots" \
+          gh release create ci-screenshots $(find shots -type f -size +0) --prerelease --title "CI screenshots" \
             --notes "Emulator screenshots from ${GITHUB_SHA::7}."
       - name: Fail on crash
         run: |
