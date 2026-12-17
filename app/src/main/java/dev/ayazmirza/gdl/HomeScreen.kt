@@ -235,7 +235,7 @@ private fun PreviewCard() {
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f)
+                .aspectRatio(4f / 3f) // taller would push the link field under the FABs on a 6.4" phone
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             HorizontalPager(pager, Modifier.matchParentSize()) { i ->
