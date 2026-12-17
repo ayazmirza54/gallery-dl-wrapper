@@ -67,6 +67,7 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          profile: pixel_7
           disable-animations: false
           script: bash ci/ui-test.sh gallery-dl.apk
       - name: Publish screenshots

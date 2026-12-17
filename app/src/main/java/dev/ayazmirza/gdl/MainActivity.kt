@@ -54,6 +54,8 @@ fun App(sharedUrl: MutableState<String?>) {
         ImageLoader.Builder(ctx).components { add(VideoFrameDecoder.Factory()) }.crossfade(true).build()
     }
     var screen by rememberSaveable { mutableStateOf("home") }
+    // lives here, not in HomeScreen, so the typed link survives a trip to Settings/Downloads
+    val url = rememberSaveable { mutableStateOf("") }
     BackHandler(screen != "home") { screen = "home" }
 
     val view = LocalView.current
@@ -66,7 +68,7 @@ fun App(sharedUrl: MutableState<String?>) {
         when (s) {
             "downloads" -> DownloadsScreen(onBack = { screen = "home" })
             "settings" -> SettingsScreen(onBack = { screen = "home" })
-            else -> HomeScreen(sharedUrl, onOpen = { screen = it })
+            else -> HomeScreen(url, sharedUrl, onOpen = { screen = it })
         }
     }
 }

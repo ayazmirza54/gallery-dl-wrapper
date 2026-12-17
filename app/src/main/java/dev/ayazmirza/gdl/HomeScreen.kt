@@ -75,10 +75,10 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 
 @Composable
-fun HomeScreen(sharedUrl: MutableState<String?>, onOpen: (String) -> Unit) {
+fun HomeScreen(urlState: MutableState<String>, sharedUrl: MutableState<String?>, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    var url by rememberSaveable { mutableStateOf("") }
+    var url by urlState
     var showConfig by rememberSaveable { mutableStateOf(false) }
     var showLog by rememberSaveable { mutableStateOf(false) }
 
