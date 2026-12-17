@@ -8,6 +8,9 @@ mkdir -p shots
 
 shot() { sleep "${2:-3}"; adb exec-out screencap -p > "shots/$1.png"; }
 tap() {
+  # emulator system "isn't responding" popups otherwise swallow the tap
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
+  sleep 1
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null && adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null
   xy=$(python3 ci/tap.py /tmp/ui.xml "$1") && adb shell input tap $xy
 }
