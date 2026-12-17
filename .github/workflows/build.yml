@@ -1,0 +1,28 @@
+name: build-apk
+
+on:
+  push:
+  workflow_dispatch:      # "Run workflow" button: rebuild to pick up a newer gallery-dl
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-python@v5   # Chaquopy needs a build Python matching the app's 3.13
+        with:
+          python-version: "3.13"
+      - name: Test Python runner
+        run: |
+          pip install gallery-dl
+          python -m unittest discover -s tests -v
+      - name: Build APK
+        run: bash ./gradlew assembleDebug --no-daemon   # bash: web uploads drop gradlew's +x bit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gallery-dl-apk
+          path: app/build/outputs/apk/debug/*.apk
